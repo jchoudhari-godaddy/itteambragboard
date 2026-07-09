@@ -1,0 +1,731 @@
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏆 Team Brag Board</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap');
+
+  :root {
+    --purple: #7c3aed; --pink: #ec4899;
+    --yellow: #fbbf24; --green: #10b981;
+    --blue: #3b82f6;   --orange: #f97316;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: linear-gradient(135deg, #1e1b4b 0%, #312e81 40%, #4c1d95 100%);
+    min-height: 100vh; color: #fff; overflow-x: hidden;
+  }
+
+  /* ── Loader ── */
+  #loader {
+    position: fixed; inset: 0;
+    background: rgba(30,27,75,.8); backdrop-filter: blur(6px);
+    z-index: 600; display: none;
+    align-items: center; justify-content: center;
+    flex-direction: column; gap: 14px;
+  }
+  #loader.on { display: flex; }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 4px solid rgba(167,139,250,.25);
+    border-top-color: #a78bfa; border-radius: 50%;
+    animation: spin .7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #loader p { font-weight: 700; color: #c4b5fd; }
+
+  /* ── Setup Banner ── */
+  #share-banner {
+    padding: 10px 20px; text-align: center;
+    background: rgba(124,58,237,.35);
+    border-bottom: 1px solid rgba(167,139,250,.3);
+    font-weight: 700; font-size: .88rem; line-height: 1.6;
+  }
+  #share-banner a { color: #fbbf24; margin-left: 12px; }
+
+  /* ── Confetti ── */
+  #confetti-canvas {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none; z-index: 999;
+  }
+
+  /* ── Header ── */
+  header { text-align: center; padding: 48px 24px 24px; }
+  header h1 {
+    font-family: 'Fredoka One', cursive;
+    font-size: clamp(2.5rem, 6vw, 5rem);
+    background: linear-gradient(90deg, #fbbf24, #f472b6, #a78bfa);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; letter-spacing: 2px;
+    filter: drop-shadow(0 2px 12px rgba(251,191,36,.35));
+  }
+  header p { font-size: 1.1rem; font-weight: 600; color: #c4b5fd; margin-top: 8px; }
+  .stats-bar { display: flex; justify-content: center; gap: 24px; margin-top: 20px; flex-wrap: wrap; }
+  .stat-pill {
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2);
+    backdrop-filter: blur(8px); border-radius: 999px;
+    padding: 8px 20px; font-weight: 700; font-size: .95rem; color: #fde68a;
+  }
+  .sync-status { font-size: .78rem; color: #94a3b8; margin-top: 8px; font-weight: 600; }
+
+  /* ── Add Button ── */
+  .add-btn {
+    display: block; margin: 28px auto 0;
+    background: linear-gradient(135deg, #ec4899, #8b5cf6);
+    border: none; border-radius: 999px; padding: 14px 40px;
+    font-family: 'Fredoka One', cursive; font-size: 1.25rem; color: #fff;
+    cursor: pointer; letter-spacing: 1px;
+    box-shadow: 0 8px 32px rgba(236,72,153,.4);
+    transition: transform .15s, box-shadow .15s;
+  }
+  .add-btn:hover { transform: translateY(-3px); box-shadow: 0 12px 40px rgba(236,72,153,.55); }
+
+  .share-btn {
+    background: rgba(255,255,255,.12);
+    border: 2px solid rgba(255,255,255,.3); border-radius: 999px;
+    padding: 14px 32px; font-family: 'Fredoka One', cursive;
+    font-size: 1.1rem; color: #fff; cursor: pointer; letter-spacing: 1px;
+    transition: transform .15s, background .15s;
+  }
+  .share-btn:hover { transform: translateY(-3px); background: rgba(255,255,255,.2); }
+
+  /* ── Filter Bar ── */
+  .filter-bar { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; padding: 24px 24px 0; }
+  .filter-btn {
+    background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.2);
+    border-radius: 999px; padding: 7px 18px;
+    font-family: 'Nunito', sans-serif; font-weight: 700; font-size: .9rem;
+    color: #e2e8f0; cursor: pointer; transition: all .15s;
+  }
+  .filter-btn:hover, .filter-btn.active {
+    background: var(--yellow); border-color: var(--yellow); color: #1e1b4b;
+  }
+
+  /* ── Grid ── */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px; padding: 28px 32px 60px;
+    max-width: 1400px; margin: 0 auto;
+  }
+
+  /* ── Card ── */
+  .card {
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15);
+    backdrop-filter: blur(12px); border-radius: 20px; padding: 24px;
+    position: relative; overflow: hidden;
+    transition: transform .2s, box-shadow .2s;
+    animation: popIn .4s cubic-bezier(.34,1.56,.64,1) both;
+  }
+  .card:hover { transform: translateY(-6px); box-shadow: 0 20px 48px rgba(0,0,0,.35); }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(.7) translateY(20px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+    border-radius: 20px 20px 0 0;
+  }
+  .card[data-cat="Major Wins"]::before     { background: linear-gradient(90deg,#fbbf24,#f97316); }
+  .card[data-cat="Quick Wins"]::before     { background: linear-gradient(90deg,#10b981,#34d399); }
+  .card[data-cat="Team Shoutouts"]::before { background: linear-gradient(90deg,#ec4899,#f472b6); }
+  .card[data-cat="Fun Wins"]::before       { background: linear-gradient(90deg,#8b5cf6,#a78bfa); }
+
+  .card-badge   { font-size: 2.8rem; margin-bottom: 10px; display: block; }
+  .card-category{ font-size: .75rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: #a78bfa; margin-bottom: 6px; }
+  .card-name    { font-size: 1.25rem; font-weight: 800; color: #fde68a; margin-bottom: 8px; }
+  .card-text    { font-size: .95rem; font-weight: 600; color: #e2e8f0; line-height: 1.5; margin-bottom: 14px; }
+  .card-footer  {
+    display: flex; justify-content: space-between; align-items: center;
+    border-top: 1px solid rgba(255,255,255,.1); padding-top: 10px;
+  }
+  .card-date    { font-size: .78rem; color: #94a3b8; font-weight: 600; }
+  .reactions    { display: flex; gap: 6px; }
+  .reaction-btn {
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.15);
+    border-radius: 999px; padding: 3px 10px; font-size: .8rem;
+    cursor: pointer; transition: transform .1s, background .1s; color: #fff;
+  }
+  .reaction-btn:hover { background: rgba(255,255,255,.25); transform: scale(1.15); }
+  .reaction-btn.reacted { background: rgba(251,191,36,.25); border-color: var(--yellow); }
+
+  .card-actions { position: absolute; top: 14px; right: 14px; display: flex; gap: 6px; }
+  .card-action-btn {
+    background: none; border: none;
+    color: rgba(255,255,255,.3); cursor: pointer;
+    font-size: .85rem; transition: color .15s; padding: 2px;
+  }
+  .card-action-btn:hover.edit  { color: #a78bfa; }
+  .card-action-btn:hover.del   { color: #f87171; }
+
+  /* ── Empty State ── */
+  .empty-state { grid-column: 1/-1; text-align: center; padding: 60px 24px; }
+  .empty-state .big-emoji { font-size: 5rem; display: block; margin-bottom: 16px; }
+  .empty-state p { font-size: 1.2rem; color: #a78bfa; font-weight: 700; }
+
+  /* ── Modal ── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.65);
+    backdrop-filter: blur(6px); z-index: 100;
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: linear-gradient(135deg, #1e1b4b, #2e1065);
+    border: 1px solid rgba(167,139,250,.3); border-radius: 24px;
+    padding: 36px; width: 100%; max-width: 480px;
+    transform: scale(.9); transition: transform .2s;
+    box-shadow: 0 32px 64px rgba(0,0,0,.5);
+  }
+  .modal-overlay.open .modal { transform: scale(1); }
+  .modal h2 {
+    font-family: 'Fredoka One', cursive; font-size: 2rem;
+    background: linear-gradient(90deg,#fbbf24,#f472b6);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; margin-bottom: 24px; text-align: center;
+  }
+
+  label { display: block; font-weight: 700; font-size: .9rem; color: #c4b5fd; margin-bottom: 6px; margin-top: 16px; }
+  label:first-of-type { margin-top: 0; }
+  input[type=text], textarea, select {
+    width: 100%; background: rgba(255,255,255,.08);
+    border: 1.5px solid rgba(167,139,250,.3); border-radius: 12px;
+    padding: 12px 14px; color: #fff;
+    font-family: 'Nunito', sans-serif; font-size: .95rem; font-weight: 600;
+    transition: border-color .15s; outline: none;
+  }
+  input[type=text]:focus, textarea:focus, select:focus {
+    border-color: #a78bfa; background: rgba(255,255,255,.12);
+  }
+  textarea { resize: vertical; min-height: 80px; }
+  select option { background: #1e1b4b; }
+
+  .emoji-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .emoji-opt {
+    background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.1);
+    border-radius: 10px; padding: 6px 10px; font-size: 1.4rem;
+    cursor: pointer; transition: all .1s;
+  }
+  .emoji-opt:hover, .emoji-opt.selected {
+    background: rgba(251,191,36,.2); border-color: var(--yellow); transform: scale(1.15);
+  }
+
+  .modal-actions { display: flex; gap: 12px; margin-top: 24px; }
+  .btn-submit {
+    flex: 1; background: linear-gradient(135deg,#ec4899,#8b5cf6);
+    border: none; border-radius: 12px; padding: 13px;
+    font-family: 'Fredoka One', cursive; font-size: 1.1rem; color: #fff;
+    cursor: pointer; transition: opacity .15s;
+  }
+  .btn-submit:hover { opacity: .85; }
+  .btn-submit:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-cancel {
+    background: rgba(255,255,255,.1); border: 1.5px solid rgba(255,255,255,.2);
+    border-radius: 12px; padding: 13px 20px;
+    font-family: 'Nunito', sans-serif; font-weight: 700; color: #e2e8f0;
+    cursor: pointer; transition: background .15s;
+  }
+  .btn-cancel:hover { background: rgba(255,255,255,.18); }
+
+  /* ── Scroll top ── */
+  .scroll-top {
+    position: fixed; bottom: 28px; right: 28px;
+    background: linear-gradient(135deg,#ec4899,#8b5cf6);
+    border: none; border-radius: 50%; width: 48px; height: 48px;
+    font-size: 1.4rem; color: #fff; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(236,72,153,.4);
+    transition: transform .15s, opacity .3s; opacity: 0;
+  }
+  .scroll-top.visible { opacity: 1; }
+  .scroll-top:hover { transform: translateY(-3px); }
+</style>
+</head>
+<body>
+
+<!-- ── Share tip banner ── -->
+<div id="share-banner">
+  💡 <strong>How to share:</strong> Add your brags, then click <strong>💾 Save &amp; Share</strong> — it downloads an updated file. Post that file in Teams so everyone sees the latest board.
+  <a href="#" onclick="document.getElementById('share-banner').style.display='none'">✕</a>
+</div>
+
+<!-- ── Loader ── -->
+<div id="loader"><div class="spinner"></div><p id="loader-text">Loading brags…</p></div>
+
+<canvas id="confetti-canvas"></canvas>
+
+<!-- ── Header ── -->
+<header>
+  <h1>🏆 Team Brag Board 🏆</h1>
+  <p>Celebrate the wins, big and small!</p>
+  <div class="stats-bar">
+    <span class="stat-pill" id="total-count">🎉 8 Brags</span>
+    <span class="stat-pill" id="top-cat">⚡ Quick Wins</span>
+  </div>
+  <div class="sync-status" id="sync-status">💾 Saved in this browser</div>
+  <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:28px">
+    <button class="add-btn" style="margin:0" onclick="openModal()">✨ Add Your Brag!</button>
+    <button class="share-btn" onclick="saveAndShare()">💾 Save &amp; Share</button>
+  </div>
+</header>
+
+<!-- ── Filter Bar ── -->
+<div class="filter-bar">
+  <button class="filter-btn active" onclick="filterCards('All', this)">🌟 All</button>
+  <button class="filter-btn" onclick="filterCards('Major Wins', this)">🏆 Major Wins</button>
+  <button class="filter-btn" onclick="filterCards('Quick Wins', this)">⚡ Quick Wins</button>
+  <button class="filter-btn" onclick="filterCards('Team Shoutouts', this)">🙌 Team Shoutouts</button>
+  <button class="filter-btn" onclick="filterCards('Fun Wins', this)">🎉 Fun Wins</button>
+</div>
+
+<!-- ── Grid ── -->
+<div class="grid" id="grid">
+  <div class="empty-state" id="empty-state" style="display: none;">
+    <span class="big-emoji">🦗</span>
+    <p>So quiet in here… Be the first to brag!</p>
+  </div>
+<div class="card" data-id="fw2" data-cat="Fun Wins">
+    <div class="card-actions">
+      <button class="card-action-btn edit" title="Edit" onclick="openEdit('fw2')">✏️</button>
+      <button class="card-action-btn del" title="Remove" onclick="deleteBrag('fw2')">✕</button>
+    </div>
+    <span class="card-badge">🏆</span>
+    <div class="card-category">Fun Wins</div>
+    <div class="card-name">Team</div>
+    <div class="card-text">The New York Knicks are CHAMPS!!! 🏆🎉 53 years since they last won — a long, long, LONG awaited win. 🏀</div>
+    <div class="card-footer">
+      <span class="card-date">Jul 9, 2026</span>
+      <div class="reactions"><button class="reaction-btn" onclick="react('fw2','🔥',this)">🔥</button><button class="reaction-btn" onclick="react('fw2','❤️',this)">❤️</button><button class="reaction-btn" onclick="react('fw2','🙌',this)">🙌</button><button class="reaction-btn" onclick="react('fw2','😂',this)">😂</button></div>
+    </div></div><div class="card" data-id="fw1" data-cat="Fun Wins">
+    <div class="card-actions">
+      <button class="card-action-btn edit" title="Edit" onclick="openEdit('fw1')">✏️</button>
+      <button class="card-action-btn del" title="Remove" onclick="deleteBrag('fw1')">✕</button>
+    </div>
+    <span class="card-badge">🏀</span>
+    <div class="card-category">Fun Wins</div>
+    <div class="card-name">Emma</div>
+    <div class="card-text">The Knicks 🗽 beat the Spurs in Game 4 by just 1 point! Emma lovedddd this!!<br><br>EW: GO NEW YORK GO NEW YORK GOOOO!!! 🎺</div>
+    <div class="card-footer">
+      <span class="card-date">Jul 9, 2026</span>
+      <div class="reactions"><button class="reaction-btn" onclick="react('fw1','🔥',this)">🔥</button><button class="reaction-btn" onclick="react('fw1','❤️',this)">❤️</button><button class="reaction-btn" onclick="react('fw1','🙌',this)">🙌</button><button class="reaction-btn" onclick="react('fw1','😂',this)">😂</button></div>
+    </div></div><div class="card" data-id="ts2" data-cat="Team Shoutouts">
+    <div class="card-actions">
+      <button class="card-action-btn edit" title="Edit" onclick="openEdit('ts2')">✏️</button>
+      <button class="card-action-btn del" title="Remove" onclick="deleteBrag('ts2')">✕</button>
+    </div>
+    <span class="card-badge">🙌</span>
+    <div class="card-category">Team Shoutouts</div>
+    <div class="card-name">Nityahsree</div>
+    <div class="card-text">Supporting @vpaptan and @anushka1 with pending requests and follow-ups to ensure smooth progress and closure on their final day. ❤️</div>
+    <div class="card-footer">
+      <span class="card-date">Jul 9, 2026</span>
+      <div class="reactions"><button class="reaction-btn" onclick="react('ts2','🔥',this)">🔥</button><button class="reaction-btn" onclick="react('ts2','❤️',this)">❤️</button><button class="reaction-btn" onclick="react('ts2','🙌',this)">🙌</button><button class="reaction-btn" onclick="react('ts2','😂',this)">😂</button></div>
+    </div></div><div class="card" data-id="ts1" data-cat="Team Shoutouts">
+    <div class="card-actions">
+      <button class="card-action-btn edit" title="Edit" onclick="openEdit('ts1')">✏️</button>
+      <button class="card-action-btn del" title="Remove" onclick="deleteBrag('ts1')">✕</button>
+    </div>
+    <span class="card-badge">🌟</span>
+    <div class="card-category">Team Shoutouts</div>
+    <div class="card-name">Pravala</div>
+    <div class="card-text">Did an amazing job leading a WT with @ewalshbeguin on Monday — clearly articulated what was needed from Erin, was supportive and collaborative throughout. 👏</div>
+    <div class="card-footer">
+      <span class="card-date">Jul 9, 2026</span>
+      <div class="reactions"><button class="reaction-btn" onclick="react('ts1','🔥',this)">🔥</button><button class="reaction-btn" onclick="react('ts1','❤️',this)">❤️</button><button class="reaction-btn" onclick="react('ts1','🙌',this)">🙌</button><button class="reaction-btn" onclick="react('ts1','😂',this)">😂</button></div>
+    </div></div><div class="card" data-id="qw4" data-cat="Quick Wins">
+    <div class="card-actions">
+      <button class="card-action-btn edit" title="Edit" onclick="openEdit('qw4')">✏️</button>
+      <button class="card-action-btn del" title="Remove" onclick="deleteBrag('qw4')">✕</button>
+    </div>
+    <span class="card-badge">🤫</span>
+    <div class="card-category">Quick Wins</div>
+    <div class="card-name">Juhee</div>
+    <div class="card-text">Collaborated with @dchilukuri and there is something amazinggggg coming out v sooonnn!!!<br><br>⚡ /arc-help — SOP AI: answers all SOP related questions<br>⚡ /arc-automation — Jira Automation Rules AI: answers all Automation Rules in Jira</div>
+    <div class="card-footer">
+      <span class="card-date">Jul 9, 2026</span>
+      <div class="reactions"><button class="reaction-btn" onclick="react('qw4','🔥',this)">🔥</button><button class="reaction-btn" onclick="react('qw4','❤️',this)">❤️</button><button class="reaction-btn" onclick="react('qw4','🙌',this)">🙌</button><button class="reaction-btn" onclick="react('qw4','😂',this)">😂</button></div>
+    </div></div><div class="card" data-id="qw3" data-cat="Quick Wins">
+    <div class="card-actions">
+      <button class="card-action-btn edit" title="Edit" onclick="openEdit('qw3')">✏️</button>
+      <button class="card-action-btn del" title="Remove" onclick="deleteBrag('qw3')">✕</button>
+    </div>
+    <span class="card-badge">✅</span>
+    <div class="card-category">Quick Wins</div>
+    <div class="card-name">Team</div>
+    <div class="card-text">EY finally closed out MA.08a — FINALLY!! 🎊</div>
+    <div class="card-footer">
+      <span class="card-date">Jul 9, 2026</span>
+      <div class="reactions"><button class="reaction-btn" onclick="react('qw3','🔥',this)">🔥</button><button class="reaction-btn" onclick="react('qw3','❤️',this)">❤️</button><button class="reaction-btn" onclick="react('qw3','🙌',this)">🙌</button><button class="reaction-btn" onclick="react('qw3','😂',this)">😂</button></div>
+    </div></div><div class="card" data-id="qw2" data-cat="Quick Wins">
+    <div class="card-actions">
+      <button class="card-action-btn edit" title="Edit" onclick="openEdit('qw2')">✏️</button>
+      <button class="card-action-btn del" title="Remove" onclick="deleteBrag('qw2')">✕</button>
+    </div>
+    <span class="card-badge">🤖</span>
+    <div class="card-category">Quick Wins</div>
+    <div class="card-name">Juhee</div>
+    <div class="card-text">Developed an agent to support C&amp;A for MA.16 controls — great collab with @vpaptan on this one!</div>
+    <div class="card-footer">
+      <span class="card-date">Jul 9, 2026</span>
+      <div class="reactions"><button class="reaction-btn" onclick="react('qw2','🔥',this)">🔥</button><button class="reaction-btn" onclick="react('qw2','❤️',this)">❤️</button><button class="reaction-btn" onclick="react('qw2','🙌',this)">🙌</button><button class="reaction-btn" onclick="react('qw2','😂',this)">😂</button></div>
+    </div></div><div class="card" data-id="qw1" data-cat="Quick Wins">
+    <div class="card-actions">
+      <button class="card-action-btn edit" title="Edit" onclick="openEdit('qw1')">✏️</button>
+      <button class="card-action-btn del" title="Remove" onclick="deleteBrag('qw1')">✕</button>
+    </div>
+    <span class="card-badge">☎️</span>
+    <div class="card-category">Quick Wins</div>
+    <div class="card-name">Emma · Ankita · Lauren</div>
+    <div class="card-text">Had a really fun start to a call with @lstaplefordalle — he shared his excitement for Friday and how he is using Claude Code! 🎉</div>
+    <div class="card-footer">
+      <span class="card-date">Jul 9, 2026</span>
+      <div class="reactions"><button class="reaction-btn" onclick="react('qw1','🔥',this)">🔥</button><button class="reaction-btn" onclick="react('qw1','❤️',this)">❤️</button><button class="reaction-btn" onclick="react('qw1','🙌',this)">🙌</button><button class="reaction-btn" onclick="react('qw1','😂',this)">😂</button></div>
+    </div></div></div>
+
+<!-- ── Modal ── -->
+<div class="modal-overlay" id="modal-overlay" onclick="handleOverlayClick(event)">
+  <div class="modal">
+    <h2 id="modal-title">Drop Your Brag 🎤</h2>
+    <label>Your Name *</label>
+    <input type="text" id="inp-name" placeholder="e.g. Emma" maxlength="40">
+    <label>What did you (or a teammate) crush? *</label>
+    <textarea id="inp-text" placeholder="e.g. Shipped the dashboard 3 days early!" maxlength="500"></textarea>
+    <label>Category</label>
+    <select id="inp-cat">
+      <option value="Major Wins">🏆 Major Wins — project launches, audits, migrations…</option>
+      <option value="Quick Wins">⚡ Quick Wins — small wins worth mentioning!</option>
+      <option value="Team Shoutouts">🙌 Team Shoutouts — peer recognition</option>
+      <option value="Fun Wins">🎉 Fun Wins — not everything has to be serious</option>
+    </select>
+    <label>Pick a Badge</label>
+    <div class="emoji-picker" id="emoji-picker"><button class="emoji-opt">🚀</button><button class="emoji-opt">⭐</button><button class="emoji-opt">🎯</button><button class="emoji-opt">🔥</button><button class="emoji-opt">💪</button><button class="emoji-opt">🧠</button><button class="emoji-opt selected">🏆</button><button class="emoji-opt">🎉</button><button class="emoji-opt">❤️</button><button class="emoji-opt">🌟</button><button class="emoji-opt">💡</button><button class="emoji-opt">🤝</button><button class="emoji-opt">👑</button><button class="emoji-opt">⚡</button><button class="emoji-opt">🎸</button><button class="emoji-opt">🦸</button><button class="emoji-opt">🏅</button><button class="emoji-opt">🌈</button></div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-submit" id="btn-submit" onclick="submitBrag()">Post It! 🚀</button>
+    </div>
+  </div>
+</div>
+
+<button class="scroll-top visible" id="scroll-top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<script>
+// ── Embedded snapshot (injected by Save & Share) ──
+const __EMBEDDED__ = [{"id":"qw1","name":"Emma · Ankita · Lauren","cat":"Quick Wins","emoji":"☎️","text":"Had a really fun start to a call with @lstaplefordalle — he shared his excitement for Friday and how he is using Claude Code! 🎉","date":"Jul 9, 2026","reactions":{"🔥":0,"❤️":0,"🙌":0,"😂":0},"myReactions":[]},{"id":"qw2","name":"Juhee","cat":"Quick Wins","emoji":"🤖","text":"Developed an agent to support C&A for MA.16 controls — great collab with @vpaptan on this one!","date":"Jul 9, 2026","reactions":{"🔥":0,"❤️":0,"🙌":0,"😂":0},"myReactions":[]},{"id":"qw3","name":"Team","cat":"Quick Wins","emoji":"✅","text":"EY finally closed out MA.08a — FINALLY!! 🎊","date":"Jul 9, 2026","reactions":{"🔥":0,"❤️":0,"🙌":0,"😂":0},"myReactions":[]},{"id":"qw4","name":"Juhee","cat":"Quick Wins","emoji":"🤫","text":"Collaborated with @dchilukuri and there is something amazinggggg coming out v sooonnn!!!\n\n⚡ /arc-help — SOP AI: answers all SOP related questions\n⚡ /arc-automation — Jira Automation Rules AI: answers all Automation Rules in Jira","date":"Jul 9, 2026","reactions":{"🔥":0,"❤️":0,"🙌":0,"😂":0},"myReactions":[]},{"id":"ts1","name":"Pravala","cat":"Team Shoutouts","emoji":"🌟","text":"Did an amazing job leading a WT with @ewalshbeguin on Monday — clearly articulated what was needed from Erin, was supportive and collaborative throughout. 👏","date":"Jul 9, 2026","reactions":{"🔥":0,"❤️":0,"🙌":0,"😂":0},"myReactions":[]},{"id":"ts2","name":"Nityahsree","cat":"Team Shoutouts","emoji":"🙌","text":"Supporting @vpaptan and @anushka1 with pending requests and follow-ups to ensure smooth progress and closure on their final day. ❤️","date":"Jul 9, 2026","reactions":{"🔥":0,"❤️":0,"🙌":0,"😂":0},"myReactions":[]},{"id":"fw1","name":"Emma","cat":"Fun Wins","emoji":"🏀","text":"The Knicks 🗽 beat the Spurs in Game 4 by just 1 point! Emma lovedddd this!!\n\nEW: GO NEW YORK GO NEW YORK GOOOO!!! 🎺","date":"Jul 9, 2026","reactions":{"🔥":0,"❤️":0,"🙌":0,"😂":0},"myReactions":[]},{"id":"fw2","name":"Team","cat":"Fun Wins","emoji":"🏆","text":"The New York Knicks are CHAMPS!!! 🏆🎉 53 years since they last won — a long, long, LONG awaited win. 🏀","date":"Jul 9, 2026","reactions":{"🔥":0,"❤️":0,"🙌":0,"😂":0},"myReactions":[]}]; /* BRAG_SNAPSHOT */
+
+const LOCAL_KEY = 'brag-board-local';
+const EMOJIS     = ['🚀','⭐','🎯','🔥','💪','🧠','🏆','🎉','❤️','🌟','💡','🤝','👑','⚡','🎸','🦸','🏅','🌈'];
+const CAT_ICONS  = {'Major Wins':'🏆','Quick Wins':'⚡','Team Shoutouts':'🙌','Fun Wins':'🎉'};
+
+let brags         = [];
+let selectedEmoji = '🏆';
+let currentFilter = 'All';
+let editingId     = null;
+
+// ── Loader ──
+function showLoader(on, msg) {
+  document.getElementById('loader').classList.toggle('on', on);
+  if (msg) document.getElementById('loader-text').textContent = msg;
+}
+
+// ── Storage ──
+function fetchBrags() {
+  if (__EMBEDDED__) {
+    // Opened from a shared file — use the baked-in snapshot
+    brags = __EMBEDDED__;
+    // Merge any extra brags added locally on top of the snapshot
+    const local = JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]');
+    local.forEach(lb => { if (!brags.find(b => b.id === lb.id)) brags.push(lb); });
+    setSyncStatus('📂 Loaded from shared file');
+  } else {
+    brags = JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]');
+    if (brags.length === 0) seedData();
+    setSyncStatus('💾 Saved in this browser');
+  }
+  render();
+}
+
+function pushBrags() {
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(brags));
+  setSyncStatus('💾 Saved — click 💾 Save & Share to share with team');
+}
+
+function setSyncStatus(msg) {
+  document.getElementById('sync-status').textContent = msg;
+}
+
+// ── Save & Share ──
+function saveAndShare() {
+  const snapshot = JSON.stringify(brags);
+  // Grab the current page source and inject the live brags snapshot
+  const src = document.documentElement.outerHTML;
+  const updated = src.replace(
+    /const __EMBEDDED__ = .*?\/\* BRAG_SNAPSHOT \*\//,
+    `const __EMBEDDED__ = ${snapshot}; /* BRAG_SNAPSHOT */`
+  );
+  const blob = new Blob([updated], { type: 'text/html' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = 'brag-board.html';
+  a.click(); URL.revokeObjectURL(url);
+  setSyncStatus('✅ File downloaded — post it in Teams!');
+}
+
+// ── Render ──
+function render() {
+  const grid = document.getElementById('grid');
+  const empty = document.getElementById('empty-state');
+  grid.querySelectorAll('.card').forEach(c => c.remove());
+  const filtered = currentFilter === 'All' ? brags : brags.filter(b => b.cat === currentFilter);
+  if (filtered.length === 0) {
+    empty.style.display = '';
+  } else {
+    empty.style.display = 'none';
+    filtered.slice().reverse().forEach(b => grid.appendChild(makeCard(b)));
+  }
+  updateStats();
+}
+
+function makeCard(brag) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.dataset.id  = brag.id;
+  card.dataset.cat = brag.cat;
+
+  const rxHTML = ['🔥','❤️','🙌','😂'].map(r => {
+    const n = (brag.reactions && brag.reactions[r]) || 0;
+    const active = brag.myReactions && brag.myReactions.includes(r);
+    return `<button class="reaction-btn${active?' reacted':''}" onclick="react('${brag.id}','${r}',this)">${r}${n ? ' '+n : ''}</button>`;
+  }).join('');
+
+  card.innerHTML = `
+    <div class="card-actions">
+      <button class="card-action-btn edit" title="Edit" onclick="openEdit('${brag.id}')">✏️</button>
+      <button class="card-action-btn del"  title="Remove" onclick="deleteBrag('${brag.id}')">✕</button>
+    </div>
+    <span class="card-badge">${brag.emoji}</span>
+    <div class="card-category">${brag.cat}</div>
+    <div class="card-name">${esc(brag.name)}</div>
+    <div class="card-text">${esc(brag.text).replace(/\n/g,'<br>')}</div>
+    <div class="card-footer">
+      <span class="card-date">${brag.date}</span>
+      <div class="reactions">${rxHTML}</div>
+    </div>`;
+  return card;
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Stats ──
+function updateStats() {
+  document.getElementById('total-count').textContent = `🎉 ${brags.length} Brag${brags.length!==1?'s':''}`;
+  if (brags.length > 0) {
+    const counts = {};
+    brags.forEach(b => counts[b.cat] = (counts[b.cat]||0)+1);
+    const top = Object.entries(counts).sort((a,b)=>b[1]-a[1])[0];
+    document.getElementById('top-cat').textContent = `${CAT_ICONS[top[0]]||'✨'} ${top[0]}`;
+  } else {
+    document.getElementById('top-cat').textContent = '🔥 — Top Category';
+  }
+}
+
+// ── Filter ──
+function filterCards(cat, btn) {
+  currentFilter = cat;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  render();
+}
+
+// ── Reactions ──
+function react(id, emoji, btn) {
+  const brag = brags.find(b => b.id === id);
+  if (!brag) return;
+  brag.reactions = brag.reactions || {};
+  brag.myReactions = brag.myReactions || [];
+  if (brag.myReactions.includes(emoji)) {
+    brag.myReactions = brag.myReactions.filter(e => e !== emoji);
+    brag.reactions[emoji] = Math.max(0, (brag.reactions[emoji]||1)-1);
+    btn.classList.remove('reacted');
+  } else {
+    brag.myReactions.push(emoji);
+    brag.reactions[emoji] = (brag.reactions[emoji]||0)+1;
+    btn.classList.add('reacted');
+  }
+  btn.textContent = `${emoji}${brag.reactions[emoji] ? ' '+brag.reactions[emoji] : ''}`;
+  pushBrags();
+}
+
+// ── Delete ──
+function deleteBrag(id) {
+  if (!confirm('Remove this brag?')) return;
+  brags = brags.filter(b => b.id !== id);
+  pushBrags(); render();
+}
+
+// ── Modal: Add ──
+function openModal() {
+  editingId = null;
+  document.getElementById('modal-title').textContent = 'Drop Your Brag 🎤';
+  document.getElementById('btn-submit').textContent  = 'Post It! 🚀';
+  document.getElementById('inp-name').value = '';
+  document.getElementById('inp-text').value = '';
+  document.getElementById('inp-cat').value  = 'Quick Wins';
+  setSelectedEmoji('🏆');
+  document.getElementById('modal-overlay').classList.add('open');
+  document.getElementById('inp-name').focus();
+}
+
+// ── Modal: Edit ──
+function openEdit(id) {
+  const brag = brags.find(b => b.id === id);
+  if (!brag) return;
+  editingId = id;
+  document.getElementById('modal-title').textContent = 'Edit Brag ✏️';
+  document.getElementById('btn-submit').textContent  = 'Save Changes ✅';
+  document.getElementById('inp-name').value = brag.name;
+  document.getElementById('inp-text').value = brag.text;
+  document.getElementById('inp-cat').value  = brag.cat;
+  setSelectedEmoji(brag.emoji);
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  editingId = null;
+}
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+}
+
+// ── Submit ──
+function submitBrag() {
+  const name = document.getElementById('inp-name').value.trim();
+  const text = document.getElementById('inp-text').value.trim();
+  const cat  = document.getElementById('inp-cat').value;
+  if (!name) { alert('Please enter your name!'); return; }
+  if (!text) { alert('Tell us what you crushed!'); return; }
+
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true;
+
+  const date = new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+
+  if (editingId) {
+    const i = brags.findIndex(b => b.id === editingId);
+    if (i > -1) { brags[i] = { ...brags[i], name, text, cat, emoji: selectedEmoji, date }; }
+  } else {
+    brags.push({ id: Date.now().toString(), name, text, cat, emoji: selectedEmoji, date, reactions:{}, myReactions:[] });
+    launchConfetti();
+  }
+
+  closeModal();
+  render();
+  pushBrags();
+  btn.disabled = false;
+  if (!editingId) setTimeout(() => window.scrollTo({top:0,behavior:'smooth'}), 100);
+}
+
+// ── Emoji picker ──
+function buildEmojiPicker() {
+  const picker = document.getElementById('emoji-picker');
+  EMOJIS.forEach((e, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'emoji-opt' + (e === '🏆' ? ' selected' : '');
+    btn.textContent = e;
+    btn.onclick = () => setSelectedEmoji(e);
+    picker.appendChild(btn);
+  });
+}
+function setSelectedEmoji(e) {
+  selectedEmoji = e;
+  document.querySelectorAll('.emoji-opt').forEach(b => {
+    b.classList.toggle('selected', b.textContent === e);
+  });
+}
+
+// ── Confetti ──
+const canvas = document.getElementById('confetti-canvas');
+const ctx    = canvas.getContext('2d');
+let pieces = [], animId = null;
+function launchConfetti() {
+  canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+  const colors = ['#fbbf24','#f472b6','#a78bfa','#34d399','#60a5fa','#fb923c'];
+  for (let i = 0; i < 140; i++) {
+    pieces.push({
+      x:  Math.random() * canvas.width,
+      y:  -10 - Math.random() * 120,
+      w:  6 + Math.random() * 8, h: 4 + Math.random() * 6,
+      r:  Math.random() * Math.PI * 2, dr: (Math.random()-.5)*.18,
+      vx: (Math.random()-.5)*4, vy: 2.5 + Math.random()*3.5,
+      color: colors[Math.floor(Math.random()*colors.length)], alpha: 1,
+    });
+  }
+  if (animId) cancelAnimationFrame(animId);
+  animateConfetti();
+}
+function animateConfetti() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  pieces.forEach(p => {
+    p.x += p.vx; p.y += p.vy; p.r += p.dr;
+    if (p.y > canvas.height*.7) p.alpha -= .025;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.alpha);
+    ctx.translate(p.x, p.y); ctx.rotate(p.r);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+    ctx.restore();
+  });
+  pieces = pieces.filter(p => p.alpha > 0);
+  if (pieces.length > 0) animId = requestAnimationFrame(animateConfetti);
+  else ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+
+// ── Seed data ──
+function seedData() {
+  brags = [
+    { id:'qw1', name:'Emma · Ankita · Lauren', cat:'Quick Wins', emoji:'☎️',
+      text:'Had a really fun start to a call with @lstaplefordalle — he shared his excitement for Friday and how he is using Claude Code! 🎉',
+      date:'Jul 9, 2026', reactions:{'🔥':0,'❤️':0,'🙌':0,'😂':0}, myReactions:[] },
+    { id:'qw2', name:'Juhee', cat:'Quick Wins', emoji:'🤖',
+      text:'Developed an agent to support C&A for MA.16 controls — great collab with @vpaptan on this one!',
+      date:'Jul 9, 2026', reactions:{'🔥':0,'❤️':0,'🙌':0,'😂':0}, myReactions:[] },
+    { id:'qw3', name:'Team', cat:'Quick Wins', emoji:'✅',
+      text:'EY finally closed out MA.08a — FINALLY!! 🎊',
+      date:'Jul 9, 2026', reactions:{'🔥':0,'❤️':0,'🙌':0,'😂':0}, myReactions:[] },
+    { id:'qw4', name:'Juhee', cat:'Quick Wins', emoji:'🤫',
+      text:'Collaborated with @dchilukuri and there is something amazinggggg coming out v sooonnn!!!\n\n⚡ /arc-help — SOP AI: answers all SOP related questions\n⚡ /arc-automation — Jira Automation Rules AI: answers all Automation Rules in Jira',
+      date:'Jul 9, 2026', reactions:{'🔥':0,'❤️':0,'🙌':0,'😂':0}, myReactions:[] },
+    { id:'ts1', name:'Pravala', cat:'Team Shoutouts', emoji:'🌟',
+      text:'Did an amazing job leading a WT with @ewalshbeguin on Monday — clearly articulated what was needed from Erin, was supportive and collaborative throughout. 👏',
+      date:'Jul 9, 2026', reactions:{'🔥':0,'❤️':0,'🙌':0,'😂':0}, myReactions:[] },
+    { id:'ts2', name:'Nityahsree', cat:'Team Shoutouts', emoji:'🙌',
+      text:'Supporting @vpaptan and @anushka1 with pending requests and follow-ups to ensure smooth progress and closure on their final day. ❤️',
+      date:'Jul 9, 2026', reactions:{'🔥':0,'❤️':0,'🙌':0,'😂':0}, myReactions:[] },
+    { id:'fw1', name:'Emma', cat:'Fun Wins', emoji:'🏀',
+      text:'The Knicks 🗽 beat the Spurs in Game 4 by just 1 point! Emma lovedddd this!!\n\nEW: GO NEW YORK GO NEW YORK GOOOO!!! 🎺',
+      date:'Jul 9, 2026', reactions:{'🔥':0,'❤️':0,'🙌':0,'😂':0}, myReactions:[] },
+    { id:'fw2', name:'Team', cat:'Fun Wins', emoji:'🏆',
+      text:'The New York Knicks are CHAMPS!!! 🏆🎉 53 years since they last won — a long, long, LONG awaited win. 🏀',
+      date:'Jul 9, 2026', reactions:{'🔥':0,'❤️':0,'🙌':0,'😂':0}, myReactions:[] },
+  ];
+}
+
+// ── Scroll button ──
+window.addEventListener('scroll', () => {
+  document.getElementById('scroll-top').classList.toggle('visible', window.scrollY > 300);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+// ── Init ──
+buildEmojiPicker();
+fetchBrags();
+</script>
+
+
+</body></html>
